@@ -36,6 +36,11 @@ param(
     # Used when no configuration file names a port.
     [int]$FallbackPort = 7897,
 
+    # How long to wait for the proxy port before giving up and starting without a
+    # proxy. Covers clicking the icon while Clash Verge is still starting; 0 turns
+    # the wait off.
+    [int]$WaitSeconds = 12,
+
     # Where the launcher records what it decided.
     [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'antigravity-proxy-launch.log'),
 
@@ -186,6 +191,22 @@ if (-not $port -or $port -lt 1 -or $port -gt 65535) {
 
 $live = Test-ProxyPort $port
 $url = 'http://127.0.0.1:{0}' -f $port
+
+# A closed port usually means Clash Verge is not up yet, not that the user wants a
+# direct connection: clicking the icon right after sign-in races the proxy client.
+# Give it a few seconds before falling back to "no proxy".
+if (-not $live -and -not $DryRun -and $WaitSeconds -gt 0) {
+    $waited = [System.Diagnostics.Stopwatch]::StartNew()
+    $deadline = (Get-Date).AddSeconds($WaitSeconds)
+    while (-not $live -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 500
+        $live = Test-ProxyPort $port
+    }
+    $waited.Stop()
+    if ($live) {
+        Add-LaunchLog $LogPath ('port {0} came up after {1:N1}s' -f $port, $waited.TotalSeconds)
+    }
+}
 
 if ($DryRun) {
     if ($live) {
