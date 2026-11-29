@@ -36,7 +36,7 @@ Antigravity 的 `language_server.exe` 就是一个 Go 程序。于是会出现�
    - 主来源：`%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\clash-verge.yaml` 里的 `verge_mixed_port`
    - 回退：`profiles\*.yaml` 里按修改时间最新的 5 个文件，找 `mixed-port`
    - 兜底：`7897`
-2. 试着连一下 `127.0.0.1:<port>`（400 ms 超时）
+2. 试着连一下 `127.0.0.1:<port>`（400 ms 超时）；没通就先等最多 12 秒（每 0.5 s 重试一次，`-WaitSeconds` 可改）——点图标时 Clash 往往还在启动
    - **端口在监听** → 只在这次启动里注入
 
      ```
@@ -150,6 +150,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 ## 注意事项
 
 - **改了端口要重启 Antigravity**：环境变量只在进程启动时读一次。
+- **点图标时 Clash 还没起来**：启动器会等最多 12 秒再决定。但如果 Antigravity 已经以直连状态跑着，再点图标只会把它调到前台——要先退出，再点一次才会重新注入。
 - **它不改系统代理开关**。系统代理归 Clash Verge 管（建议在 Verge 里打开「系统代理」，让它自己维护注册表）。
 - **只写当前进程的环境块**，不需要管理员权限，也不影响其他程序。
 - **Clash Verge 专属**。换别的客户端用 `-VergeDir` 指配置目录；读不到端口时用 `-FallbackPort`。
