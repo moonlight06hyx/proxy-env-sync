@@ -20,7 +20,9 @@ param(
     [int]$FallbackPort = 7897,
     [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'gemini-proxy-launch.log'),
     [int]$WaitSeconds = 12,
-    [switch]$DryRun
+    [switch]$DryRun,
+    # Pretend the proxy port is listening. Only for tests.
+    [switch]$SkipPortCheck
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -125,7 +127,7 @@ $port = Get-VergePort $VergeDir
 if (-not $port) { $port = Get-FlClashPort $FlClashDir }
 if (-not $port) { $port = $FallbackPort }
 
-$live = Test-ProxyPort $port
+$live = if ($SkipPortCheck) { $true } else { Test-ProxyPort $port }
 if (-not $live -and -not $DryRun -and $WaitSeconds -gt 0) {
     $deadline = (Get-Date).AddSeconds($WaitSeconds)
     $started = Get-Date
