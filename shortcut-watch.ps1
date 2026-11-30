@@ -97,6 +97,48 @@ function Invoke-RepairPass([string]$RepoDir, [string]$LogPath) {
     $repaired
 }
 
+function Test-LocalPort([int]$Port) {
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $task = $client.ConnectAsync('127.0.0.1', $Port)
+        if (-not $task.Wait(400)) { $client.Close(); return $false }
+        $ok = $client.Connected
+        $client.Close()
+        return $ok
+    } catch {
+        return $false
+    }
+}
+
+# launch-gemini.ps1 turns the Windows system proxy on, because Electron ignores
+# HTTPS_PROXY. If the proxy app is then closed, that switch keeps pointing at a
+# dead port and every Chromium app on the machine loses the network - exactly the
+# failure that broke WorkBuddy and Codex through the old env variables. The
+# periodic sweep therefore clears a localhost proxy that is not listening.
+function Clear-StaleSystemProxy([string]$LogPath) {
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+    $cur = Get-ItemProperty $key -Name ProxyEnable, ProxyServer -ErrorAction SilentlyContinue
+    if (-not $cur -or $cur.ProxyEnable -ne 1) { return $false }
+    if ("$($cur.ProxyServer)" -notmatch '^(?:https?://)?127\.0\.0\.1:(\d+)$') { return $false }
+    $port = [int]$Matches[1]
+    if (Test-LocalPort $port) { return $false }
+
+    Set-ItemProperty $key -Name ProxyEnable -Value 0 -Type DWord
+    $sig = @'
+using System;
+using System.Runtime.InteropServices;
+public class WatchNetBroadcast {
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+}
+'@
+    if (-not ('WatchNetBroadcast' -as [type])) { Add-Type -TypeDefinition $sig | Out-Null }
+    $result = [UIntPtr]::Zero
+    [void][WatchNetBroadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Software\Microsoft\Windows\CurrentVersion\Internet Settings', 2, 200, [ref]$result)
+    Add-WatchLog $LogPath ("cleared a stale system proxy (127.0.0.1:{0} is not listening)" -f $port)
+    return $true
+}
+
 Add-WatchLog $LogPath 'watch started'
 Invoke-RepairPass $RepoDir $LogPath | Out-Null
 try {
@@ -135,5 +177,6 @@ while ($true) {
     if (((Get-Date) - $lastSweep).TotalMinutes -ge $SweepMinutes) {
         $lastSweep = Get-Date
         Invoke-RepairPass $RepoDir $LogPath | Out-Null
+        Clear-StaleSystemProxy $LogPath | Out-Null
     }
 }
