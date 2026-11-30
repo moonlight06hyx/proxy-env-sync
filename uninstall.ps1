@@ -60,6 +60,16 @@ if (Test-Path $guardLnk) {
     Write-Host "removed startup guard  $guardLnk"
 }
 
+foreach ($geminiLnk in @(
+    (Join-Path ([Environment]::GetFolderPath('Programs')) 'Gemini (proxied).lnk'),
+    (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Gemini (proxied).lnk')
+)) {
+    if (Test-Path $geminiLnk) {
+        Remove-Item $geminiLnk -Force
+        Write-Host "removed  $geminiLnk"
+    }
+}
+
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
     Where-Object { -not ($_.ProcessId -eq $PID) -and $_.CommandLine -like '*-File*shortcut-watch.ps1*' } |
     ForEach-Object {

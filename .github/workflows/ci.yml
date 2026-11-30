@@ -80,3 +80,22 @@ jobs:
           $out = & ./launch-antigravity.ps1 -DryRun -VergeDir $verge -FlClashDir $fc
           Write-Host $out
           if ("$out" -notmatch 'port 7777') { throw 'dry run did not read the FlClash mixed-port' }
+
+      - name: Dry run turns the system proxy on for Gemini
+        shell: pwsh
+        run: |
+          $verge = Join-Path $env:RUNNER_TEMP 'gemini-verge'
+          New-Item -ItemType Directory -Path $verge -Force | Out-Null
+          Set-Content -Path (Join-Path $verge 'clash-verge.yaml') -Value 'verge_mixed_port: 7777' -Encoding utf8
+          $out = & ./launch-gemini.ps1 -DryRun -VergeDir $verge
+          Write-Host $out
+          if ("$out" -notmatch 'would set the system proxy to 127\.0\.0\.1:7777') { throw 'dry run did not plan to set the system proxy' }
+
+      - name: Dry run clears the system proxy when nothing listens
+        shell: pwsh
+        run: |
+          $empty = Join-Path $env:RUNNER_TEMP 'gemini-empty'
+          New-Item -ItemType Directory -Path $empty -Force | Out-Null
+          $out = & ./launch-gemini.ps1 -DryRun -VergeDir $empty -FlClashDir (Join-Path $env:RUNNER_TEMP 'no-flclash') -FallbackPort 1
+          Write-Host $out
+          if ("$out" -notmatch 'would clear the system proxy') { throw 'dry run did not plan to clear a dead system proxy' }

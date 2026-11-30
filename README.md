@@ -69,6 +69,25 @@ Antigravity 自己更新的时候（2026-11-22 从 2.32.0 到 2.34.0 那次）�
 powershell -NoProfile -ExecutionPolicy Bypass -File .\launch-antigravity.ps1 -RepairOnly
 ```
 
+### Gemini 桌面客户端：只能走系统代理
+
+Antigravity 那套「注入环境变量」在 Gemini 上行不通，两条路都堵死：
+
+```
+HTTPS_PROXY 环境变量   → Electron 在 Windows 上不读，只读系统代理
+--proxy-server=…       → Gemini 自己拦：refusing to start … (switch: --proxy-server)
+```
+
+所以 `launch-gemini.ps1` 换了个杠杆——**系统代理**。点「Gemini (proxied)」快捷方式时它会：
+
+1. 用同一套逻辑找到代理端口（Verge → FlClash → 兜底 7897），探一下是否在监听
+2. **在监听** → 把系统代理指到 `127.0.0.1:<port>` 并广播，然后启动 Gemini
+3. **没在监听** → 反过来把系统代理关掉，避免留一个指向死端口的代理把别的程序一起弄断，然后照样启动
+
+后果要如实说：这一步是**全局**的。系统代理一开，Chrome、Edge 这些也一起走代理（按订阅规则分流，国内直连，实测 bilibili 200 / google 204 / relayoai 403 就是 MATCH 走了机场）。Antigravity 不受影响，它还是只吃自己那份环境变量。
+
+日志在 `%LOCALAPPDATA%\gemini-proxy-launch.log`，一行说明这次是开还是关、当时端口是什么。
+
 ### 为什么不是写全局环境变量
 
 这个仓库最初是「每 2 分钟把 `HTTPS_PROXY` 写进 `HKCU\Environment`」的设计。它有两个真问题：
