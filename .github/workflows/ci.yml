@@ -46,7 +46,7 @@ jobs:
           $fake = Join-Path $env:RUNNER_TEMP 'fake-verge'
           New-Item -ItemType Directory -Path $fake -Force | Out-Null
           Set-Content -Path (Join-Path $fake 'clash-verge.yaml') -Value 'verge_mixed_port: 12345' -Encoding utf8
-          $out = & ./launch-antigravity.ps1 -DryRun -VergeDir $fake
+          $out = & ./launch-antigravity.ps1 -DryRun -VergeDir $fake -FlClashDir (Join-Path $env:RUNNER_TEMP 'no-flclash')
           Write-Host $out
           if ("$out" -notmatch 'port 12345') { throw 'dry run did not pick up verge_mixed_port' }
 
@@ -56,7 +56,7 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'profile-verge'
           New-Item -ItemType Directory -Path (Join-Path $dir 'profiles') -Force | Out-Null
           Set-Content -Path (Join-Path $dir 'profiles\p.yaml') -Value 'mixed-port: 8899' -Encoding utf8
-          $out = & ./launch-antigravity.ps1 -DryRun -VergeDir $dir
+          $out = & ./launch-antigravity.ps1 -DryRun -VergeDir $dir -FlClashDir (Join-Path $env:RUNNER_TEMP 'no-flclash')
           Write-Host $out
           if ("$out" -notmatch 'port 8899') { throw 'dry run did not read mixed-port from a profile' }
 
@@ -65,6 +65,18 @@ jobs:
         run: |
           $empty = Join-Path $env:RUNNER_TEMP 'empty-verge'
           New-Item -ItemType Directory -Path $empty -Force | Out-Null
-          $out = & ./launch-antigravity.ps1 -DryRun -VergeDir $empty
+          $out = & ./launch-antigravity.ps1 -DryRun -VergeDir $empty -FlClashDir (Join-Path $env:RUNNER_TEMP 'no-flclash')
           Write-Host $out
           if ("$out" -notmatch 'port 7897') { throw 'dry run did not fall back to 7897' }
+
+      - name: Dry run reads the FlClash mixed port
+        shell: pwsh
+        run: |
+          $verge = Join-Path $env:RUNNER_TEMP 'empty-verge2'
+          New-Item -ItemType Directory -Path $verge -Force | Out-Null
+          $fc = Join-Path $env:RUNNER_TEMP 'fake-flclash'
+          New-Item -ItemType Directory -Path $fc -Force | Out-Null
+          Set-Content -Path (Join-Path $fc 'config.yaml') -Value 'mixed-port: 7777' -Encoding utf8
+          $out = & ./launch-antigravity.ps1 -DryRun -VergeDir $verge -FlClashDir $fc
+          Write-Host $out
+          if ("$out" -notmatch 'port 7777') { throw 'dry run did not read the FlClash mixed-port' }

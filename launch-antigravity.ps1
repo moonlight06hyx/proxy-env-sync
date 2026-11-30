@@ -30,6 +30,9 @@ param(
     # Clash Verge data directory.
     [string]$VergeDir = (Join-Path $env:APPDATA 'io.github.clash-verge-rev.clash-verge-rev'),
 
+    # FlClash data directory, checked when no Verge configuration names a port.
+    [string]$FlClashDir = (Join-Path $env:APPDATA 'com.follow\clash'),
+
     # Ports that never go through the proxy.
     [string]$NoProxy = 'localhost,127.0.0.1,::1,*.local',
 
@@ -92,6 +95,21 @@ function Get-VergePort([string]$Dir) {
             $found = Get-PortFromFile $file.FullName
             if ($found) { return $found }
         }
+    }
+    return $null
+}
+
+function Get-FlClashPort([string]$Dir) {
+    if (-not (Test-Path $Dir)) { return $null }
+    $port = Get-PortFromFile (Join-Path $Dir 'config.yaml')
+    if ($port) { return $port }
+
+    # FlClash also keeps the patched config inside shared_preferences.json, where
+    # it shows up as an escaped JSON string: \"mixed-port\":7897
+    $prefs = Join-Path $Dir 'shared_preferences.json'
+    if (Test-Path $prefs) {
+        $hit = Select-String -Path $prefs -Pattern '\\"mixed-port\\":(\d+)' | Select-Object -First 1
+        if ($hit -and $hit.Matches.Count -gt 0) { return [int]$hit.Matches[0].Groups[1].Value }
     }
     return $null
 }
@@ -183,6 +201,7 @@ if (-not $DryRun) {
 }
 
 $port = Get-VergePort $VergeDir
+if (-not $port) { $port = Get-FlClashPort $FlClashDir }
 if (-not $port) { $port = $FallbackPort }
 if (-not $port -or $port -lt 1 -or $port -gt 65535) {
     if (-not $DryRun) { Add-LaunchLog $LogPath 'no usable port, refusing to start' }

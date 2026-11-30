@@ -32,9 +32,10 @@ Antigravity 的 `language_server.exe` 就是一个 Go 程序。于是会出现�
 
 把开始菜单 / 任务栏的 Antigravity 快捷方式改成先跑 `launch-antigravity.ps1`（经 `run-hidden.vbs`，不闪黑框）。启动时：
 
-1. 从 Clash Verge 的配置里读出当前的混合端口
-   - 主来源：`%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\clash-verge.yaml` 里的 `verge_mixed_port`
-   - 回退：`profiles\*.yaml` 里按修改时间最新的 5 个文件，找 `mixed-port`
+1. 从代理软件的配置里读出当前的混合端口（Clash Verge 优先，其次是 FlClash）
+   - Clash Verge 主来源：`%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\clash-verge.yaml` 里的 `verge_mixed_port`
+   - Clash Verge 回退：`profiles\*.yaml` 里按修改时间最新的 5 个文件，找 `mixed-port`
+   - FlClash：`%APPDATA%\com.follow\clash\config.yaml` 的 `mixed-port`，或同目录 `shared_preferences.json` 里的 `\"mixed-port\":<n>`
    - 兜底：`7897`
 2. 试着连一下 `127.0.0.1:<port>`（400 ms 超时）；没通就先等最多 12 秒（每 0.5 s 重试一次，`-WaitSeconds` 可改）——点图标时 Clash 往往还在启动
    - **端口在监听** → 只在这次启动里注入
