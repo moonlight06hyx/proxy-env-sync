@@ -133,39 +133,7 @@ if (-not $SkipShortcuts) {
     }
 }
 
-# 5. Gemini desktop app: Electron, so it ignores HTTPS_PROXY and refuses
-#    --proxy-server; the only lever is the Windows system proxy. Give it its own
-#    shortcut that flips the system proxy on just before starting Gemini.
-$geminiLauncher = Join-Path $dir 'launch-gemini.ps1'
-$geminiExe = @(
-    (Join-Path $env:LOCALAPPDATA 'Google\Gemini\Gemini.exe'),
-    (Join-Path $env:ProgramFiles 'Google\Gemini\Gemini.exe')
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
-
-if ($geminiExe -and (Test-Path $geminiLauncher) -and -not $SkipShortcuts) {
-    $geminiTargets = @(
-        (Join-Path ([Environment]::GetFolderPath('Programs')) 'Gemini (proxied).lnk'),
-        (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Gemini (proxied).lnk')
-    )
-    $geminiShell = New-Object -ComObject WScript.Shell
-    foreach ($lnk in $geminiTargets) {
-        $shortcut = $geminiShell.CreateShortcut($lnk)
-        $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
-        $shortcut.Arguments = '"{0}" "{1}"' -f $runner, $geminiLauncher
-        $shortcut.WorkingDirectory = $dir
-        $shortcut.IconLocation = "$geminiExe,0"
-        $shortcut.Description = 'Gemini with the local proxy enabled for this launch'
-        $shortcut.Save()
-        Write-Host "gemini shortcut  $lnk"
-    }
-} elseif (-not $geminiExe) {
-    Write-Host 'skip (Gemini not installed)  launch-gemini.ps1'
-}
-
 Write-Host ''
 Write-Host 'Done. Start Antigravity the usual way (Start menu / taskbar); it now gets'
-Write-Host 'HTTPS_PROXY only when the proxy port is actually listening.'
-Write-Host 'Gemini: use the "Gemini (proxied)" shortcut, which turns the system proxy on'
-Write-Host 'for that launch (Electron cannot be scoped any other way).'
+Write-Host 'HTTPS_PROXY only when the Clash Verge mixed port is actually listening.'
 Write-Host "Decision log: $env:LOCALAPPDATA\antigravity-proxy-launch.log"
-Write-Host "Gemini log:   $env:LOCALAPPDATA\gemini-proxy-launch.log"
